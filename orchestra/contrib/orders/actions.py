@@ -41,6 +41,7 @@ class BillSelectedOrders(object):
             form = BillSelectedOptionsForm(request.POST)
             if form.is_valid():
                 self.options = dict(
+                    skip_zero_invoices=True,
                     billing_point=form.cleaned_data['billing_point'],
                     fixed_point=form.cleaned_data['fixed_point'],
                     proforma=form.cleaned_data['proforma'],

@@ -83,6 +83,9 @@ $(document).ready( function () {
             </div>
             {% endfor %}
             {{ form.as_table }}
+        {% elif step == 3 %}
+            <p>{% trans "No invoices to create. Confirm to update billing dates for zero-total orders." %}</p>
+            {{ form.as_table }}
         {% else %}
             {{ form.as_admin }}
         {% endif %}
@@ -92,7 +95,7 @@ $(document).ready( function () {
     {% endfor %}
     <input type="hidden" name="action" value="bill_selected_orders" />
     <input type="hidden" name="step" value="{{ step }}" />
-    <input type="submit" value="{% if step == 3 %}{% trans "Yes, create bills" %}{% else %}{% trans "Next" %}{% endif %}" />
+    <input type="submit" value="{% if step == 3 and not bills %}{% trans "Confirm" %}{% elif step == 3 %}{% trans "Yes, create bills" %}{% else %}{% trans "Next" %}{% endif %}" />
     </div>
     </form>
 {% endblock %}

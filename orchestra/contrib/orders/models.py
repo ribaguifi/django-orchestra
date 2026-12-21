@@ -20,10 +20,25 @@ from . import settings
 logger = logging.getLogger(__name__)
 
 
+def invoice_total(lines):
+    # PostgreSQL rounds each subtotal and discount to cents when storing it.
+    def cents(value):
+        return decimal.Decimal(value).quantize(decimal.Decimal('0.01'), rounding=decimal.ROUND_HALF_UP)
+
+    total = 0
+    for line in lines:
+        service = line.order.service
+        if service.is_fee or not line.metric * line.size:
+            continue
+        net = cents(line.subtotal) + sum(cents(d.total) for d in line.discounts)
+        total += net * (100 + service.tax) / 100
+    return round(total, 2)
+
+
 class OrderQuerySet(models.QuerySet):
     group_by = queryset.group_by
 
-    def bill(self, **options):
+    def bill(self, skip_zero_invoices=False, **options):
         bills = []
         bill_backend = Order.get_bill_backend()
         qs = self.select_related('account', 'service')
@@ -37,6 +52,11 @@ class OrderQuerySet(models.QuerySet):
                     order.old_billed_until = order.billed_until
                 lines = service.handler.generate_bill_lines(orders, account, **options)
                 bill_lines.extend(lines)
+            if skip_zero_invoices and not options.get('proforma') and not invoice_total(bill_lines):
+                # Fees are separate documents. Keep them even when the invoice is free.
+                bill_lines = [line for line in bill_lines if line.order.service.is_fee]
+                if not bill_lines:
+                    continue
             # TODO make this consistent always returning the same fucking types
             if commit:
                 bills += bill_backend.create_bills(account, bill_lines, **options)
